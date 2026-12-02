@@ -63,6 +63,55 @@ type Drawer = {
 
 type Part = { anchor: THREE.Object3D; local: THREE.Vector3; materials: THREE.MeshStandardMaterial[] };
 
+// ---- exploded view ----
+const EXPLODE_TIME = 1.1;
+type ExplodeRig = { moves: { node: THREE.Object3D; base: THREE.Vector3; offset: THREE.Vector3 }[]; reach: number };
+
+// the parts of an assembly: below any chain of single-child wrapper nodes, every child that holds a mesh
+function assemblyParts(root: THREE.Object3D) {
+  let top = root;
+  while (top.children.length === 1 && !(top.children[0] as THREE.Mesh).isMesh) top = top.children[0];
+  return top.children.filter((c) => {
+    let mesh = false;
+    c.traverse((o) => (mesh ||= (o as THREE.Mesh).isMesh));
+    return mesh;
+  });
+}
+
+function rigExplode(object: THREE.Object3D, ex: import("./modelSpec").Explode, whole: THREE.Box3): ExplodeRig | null {
+  const size = whole.getSize(new THREE.Vector3());
+  const key = ex.axis ?? (size.x < size.y && size.x < size.z ? "x" : size.y < size.z ? "y" : "z");
+  const axis = new THREE.Vector3(key === "x" ? 1 : 0, key === "y" ? 1 : 0, key === "z" ? 1 : 0);
+  const length = size.getComponent("xyz".indexOf(key));
+  let layers: { node: THREE.Object3D }[][];
+  if (ex.layers) layers = ex.layers.map((l) => findParts(object, l).map((node) => ({ node }))).filter((l) => l.length);
+  else {
+    // layers: parts whose centres sit within 2% of the assembly's length of each other along the axis
+    const nodes = ex.parts ? findParts(object, ex.parts) : assemblyParts(object);
+    const items = nodes.map((node) => ({ node, at: boundsOf([node]).getCenter(new THREE.Vector3()).dot(axis) })).sort((a, b) => a.at - b.at);
+    layers = [];
+    for (const it of items) {
+      const last = layers[layers.length - 1] as typeof items | undefined;
+      if (last && it.at - last[last.length - 1].at < length * 0.02) last.push(it);
+      else layers.push([it]);
+    }
+  }
+  if (layers.length < 2) return null;
+  // spread the layers evenly about the middle one
+  const step = length * (ex.spread ?? 0.6);
+  const mid = (layers.length - 1) / 2;
+  const moves = layers.flatMap((layer, i) =>
+    layer.map(({ node }) => {
+      const world = axis.clone().multiplyScalar((i - mid) * step);
+      // as a move in the node's parent's space
+      const parent = node.parent!;
+      const offset = parent.worldToLocal(world.add(parent.getWorldPosition(new THREE.Vector3()))).sub(parent.worldToLocal(parent.getWorldPosition(new THREE.Vector3())));
+      return { node, base: node.position.clone(), offset };
+    }),
+  );
+  return { moves, reach: mid * step }; // reach: how far the outermost layers move, in metres
+}
+
 export function InspectStage({ spec, reducedMotion }: { spec: ProjectModel; reducedMotion: boolean }) {
   const { scene: source } = useGLTF(modelUrl(spec.file));
   const get = useThree((s) => s.get); // camera and scene are read (and changed) inside effects, not during render
@@ -104,7 +153,15 @@ export function InspectStage({ spec, reducedMotion }: { spec: ProjectModel; redu
     const parts: (Part | null)[] = spec.parts.map((part) => {
       const nodes = findParts(object, part.match);
       if (!nodes.length) return null;
-      const center = boundsOf(nodes).getCenter(new THREE.Vector3());
+      const pb = boundsOf(nodes);
+      const center = pb.getCenter(new THREE.Vector3());
+      if (part.around !== undefined) {
+        // on the rim, round from the front (+Z) towards +X; concentric parts get spread around instead of stacking
+        const r = Math.max(pb.max.x - pb.min.x, pb.max.z - pb.min.z) / 2;
+        const a = THREE.MathUtils.degToRad(part.around);
+        center.x += Math.sin(a) * r;
+        center.z += Math.cos(a) * r;
+      }
       const materials: THREE.MeshStandardMaterial[] = [];
       nodes.forEach((n) =>
         n.traverse((o) => {
@@ -210,11 +267,13 @@ export function InspectStage({ spec, reducedMotion }: { spec: ProjectModel; redu
         part.local = part.anchor.worldToLocal(world);
       }
     }
-    return { object, rig, whole, focus, parts, drawers, drive };
+    const explode = spec.explode ? rigExplode(object, spec.explode, whole) : null;
+    return { object, rig, whole, focus, parts, drawers, drive, explode };
   }, [source, spec]);
 
   // frame the focus on entry, with a short dolly-in; open the stage up (no fog, brighter reflections) while here
   const intro = useRef({ t: 0, from: new THREE.Vector3(), to: new THREE.Vector3() });
+  const exploding = useRef({ shown: false, t: 0 }); // the state the camera was last fitted to, and how far apart (0..1)
   const radius = built.focus.getBoundingSphere(new THREE.Sphere()).radius;
   const center = useMemo(() => built.focus.getCenter(new THREE.Vector3()), [built]);
   const wholeRadius = built.whole.getBoundingSphere(new THREE.Sphere()).radius;
@@ -238,6 +297,8 @@ export function InspectStage({ spec, reducedMotion }: { spec: ProjectModel; redu
     story.doorTarget = 0;
     story.drawerOpen = built.drawers.map(() => false);
     story.testDrive = false;
+    story.exploded = false;
+    exploding.current = { shown: false, t: 0 };
     return () => {
       cam.near = prev.near;
       cam.far = prev.far;
@@ -293,6 +354,26 @@ export function InspectStage({ spec, reducedMotion }: { spec: ProjectModel; redu
         d.shownLift = d.lift;
         d.shownSlide = d.slide;
       }
+    }
+    // exploded view: spread the layers apart, or bring them back together
+    const ex = built.explode;
+    const xs = exploding.current;
+    if (ex && story.exploded !== xs.shown) {
+      // pull the camera back (or in) so the spread fits, keeping the user's viewing angle
+      xs.shown = story.exploded;
+      const target = controls.current?.target ?? center;
+      const dist = camera.position.distanceTo(target);
+      const k = 1 + ex.reach / radius;
+      const to = target.clone().add(camera.position.clone().sub(target).setLength(story.exploded ? dist * k : dist / k));
+      intro.current = { t: reducedMotion ? 1 : 0, from: camera.position.clone(), to };
+      if (reducedMotion) camera.position.copy(to);
+    }
+    if (ex && xs.t !== (story.exploded ? 1 : 0)) {
+      const step = reducedMotion ? 1 : dt / EXPLODE_TIME;
+      xs.t = THREE.MathUtils.clamp(xs.t + (story.exploded ? step : -step), 0, 1);
+      const e = ease(xs.t);
+      ex.moves.forEach((m) => m.node.position.copy(m.base).addScaledVector(m.offset, e));
+      built.object.updateMatrixWorld(true);
     }
     // drawers: slide toward open or closed
     built.drawers.forEach((d, i) => {

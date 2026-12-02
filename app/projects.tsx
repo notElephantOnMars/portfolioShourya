@@ -258,4 +258,107 @@ export const projects: Project[] = [
       },
     ],
   },
+  {
+    rev: "REV E",
+    video: "Cycloidal.mp4",
+    title: "Prototype Cycloidal Gearbox",
+    summary:
+      "A 15:1 speed reduction cycloidal gearbox for a robotic arm project, designed with equation-driven curves in SolidWorks and iterated through 3D-printed press-fit prototypes.",
+    tags: ["SolidWorks", "Equation-Driven Design", "3D Printing", "Tolerancing"],
+    model: {
+      file: "gearbox.glb",
+      upZ: true,
+      // bottom to top along the shaft
+      explode: {
+        spread: 0.5,
+        layers: [
+          ["CycloidHousing", "HousingRollers"], // the internals lift out of the pinned housing
+          ["6807 Bearing 1"],
+          ["OutputDisk1"],
+          ["InputS4", "6802 Bearing 1"],
+          ["InputS3"],
+          ["CycloidDisk1-2", "6802 Bearing 2"],
+          ["InputS2"],
+          ["CycloidDisk1-4", "6802 Bearing 3"],
+          ["InputS1", "6802 Bearing 4"],
+          ["OutputDisk2"],
+          ["6807 Bearing 2"],
+        ],
+      },
+      parts: [
+        {
+          match: ["CycloidDisk"],
+          title: "Cycloid discs ×2",
+          body: "15 lobes each, drawn with an equation driven curve from a 45 mm rotor radius and 1.5 mm eccentricity. The two discs run 180° out of phase so their wobble cancels out.",
+          around: -20,
+        },
+        {
+          match: ["HousingRollers"],
+          title: "Rolling pins ×16",
+          body: "6.5 mm radius pins. One more pin than the disc has lobes: every turn of the input walks the disc back one lobe, which gives the 15:1 reduction.",
+          around: 40,
+        },
+        {
+          match: ["CycloidHousing"],
+          title: "Housing",
+          body: "Holds the ring of rolling pins. Like every part here, it links back to one global variables list, so changing a value there updates every part that uses it.",
+          around: 75,
+        },
+        {
+          match: ["InputS"],
+          title: "Eccentric input shaft",
+          body: "Driven by the NEMA 17 stepper (45 N·cm). Its offset sections, 1.5 mm off centre, swing each cycloid disc around the ring of pins.",
+        },
+        {
+          match: ["6802 Bearing"],
+          title: "6802-2RS bearings",
+          body: "15 × 24 mm bearings, press fit into the cycloid discs and around the input shaft. Getting these press fits right took several rounds of printing and tolerance checks.",
+          around: 15,
+        },
+        {
+          match: ["OutputDisk"],
+          title: "Output",
+          body: "Six 13 mm pins on the output disc ride in the holes of both cycloid discs and turn the wobble into slow, smooth rotation.",
+          around: -55,
+        },
+        {
+          match: ["6807 Bearing"],
+          title: "6807-2RS output bearings",
+          body: "35 × 47 × 7 mm bearings at each end that carry the output and the arm's load: 2.5 kg at 20 cm from the axis.",
+          around: -85,
+        },
+      ],
+    },
+    details: [
+      {
+        heading: "Purpose",
+        body: "I researched and designed a 15:1 speed reduction cycloidal gearbox for a robotic arm project. It was specifically designed to handle loads of 2.5 kg at a distance of 20 cm from the fixed axis, about 4.9 N·m at the joint, using a NEMA 17 stepper motor with a base torque of 45 N·cm (6.75 N·m after the 15:1 reduction, before losses).",
+      },
+      {
+        heading: "Design",
+        body: (
+          <>
+            The cycloid disc profile comes from the parametric equations in{" "}
+            <a href="https://blogs.solidworks.com/teacher/2014/07/building-a-cycloidal-drive-with-solidworks.html" target="_blank" rel="noopener">
+              Building a Cycloidal Drive with SOLIDWORKS
+            </a>
+            , and I used{" "}
+            <a href="https://howtomechatronics.com/how-it-works/what-is-cycloidal-driver-designing-3d-printing-and-testing/" target="_blank" rel="noopener">
+              How To Mechatronics&apos; cycloidal drive design video
+            </a>{" "}
+            to understand how the whole drive goes together. That design used a lot of bearings, so I kept mine minimal. I used global
+            variables and equation driven curves in SolidWorks so the rolling pin diameter, cycloid disc parameters, bearing diameters and
+            tolerance can all be changed from one place. One common list (rotor radius 45 mm, eccentricity 1.5 mm, 16 rollers of 6.5 mm
+            radius, 15 × 24 mm bearings, six 13 mm output pins, and loose, normal and tight tolerances of 0.6, 0.3 and 0.2 mm) was imported
+            into the parts across the assembly and linked back to it, so changing one value updates every part that uses it. The video above is a SolidWorks Motion Analysis study of the assembly with real physics turned on, showing the discs rolling
+            around the pins.
+          </>
+        ),
+      },
+      {
+        heading: "Building it in real life",
+        body: "Every one of those parameters was iterated with 3D printing until the bearings I ordered from Amazon press fit into the prints. Each round was a tolerance check: test the fit, adjust the global variables, and print again, until the result was a well toleranced, minimalistic, and backlash free gearbox. The final prototype closes everything up under a lid.",
+      },
+    ],
+  },
 ];

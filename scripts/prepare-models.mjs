@@ -3,7 +3,7 @@
 // - figures: convert materials three.js can't read (spec/gloss) and shrink textures
 // - projects: weld + simplify meshes, keep part names (the inspect view finds parts by name), compress with meshopt
 // - hinge: split the door out of the car body so it can be animated
-import { NodeIO } from "@gltf-transform/core";
+import { NodeIO, getBounds } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dedup, mergeDocuments, metalRough, meshopt, prune, simplify, textureCompress, weld } from "@gltf-transform/functions";
 import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
@@ -351,6 +351,25 @@ async function addWheelBase(doc) {
   console.log(`  wheel base added: chassis ${(top - chassis.lo[2]) * 1000 | 0} mm tall, wheels reach ${((top - groundZ) * 1000) | 0} mm below its top`);
 }
 
+// The cycloidal gearbox: SolidWorks gives its four 6802 bearings the same name ("6802 2rs-") and the two 6807 output
+// bearings a Cyrillic "х" in theirs, so name each bearing by where it sits up the shaft (bottom = 1), and drop the
+// bearing balls, which sit hidden behind the rubber seals.
+function nameGearbox(doc) {
+  const nodes = doc.getRoot().listNodes();
+  const up = (n) => {
+    const b = getBounds(n);
+    return (b.min[2] + b.max[2]) / 2; // the shaft runs along Z in the export
+  };
+  const rename = (match, label) =>
+    nodes
+      .filter(match)
+      .sort((a, b) => up(a) - up(b))
+      .forEach((n, i) => n.setName(`${label} ${i + 1}`));
+  rename((n) => n.getName() === "6802 2rs-", "6802 Bearing");
+  rename((n) => n.getName().startsWith("Bearing 6807"), "6807 Bearing");
+  dropTinyParts(0.003)(doc);
+}
+
 const jobs = [
   // figures
   { name: "goku", tex: 1024 },
@@ -362,6 +381,7 @@ const jobs = [
   { name: "robot", ratio: 0.25, edit: async (doc) => (dropTinyParts(0.004)(doc), await addWheelBase(doc)) },
   { name: "aston", ratio: 0.35, tex: 1024 },
   { name: "drawer" }, // assembled from STLs by scripts/build-drawer.mjs
+  { name: "gearbox", ratio: 0.2, edit: nameGearbox }, // SolidWorks export of the cycloidal gearbox assembly
 ];
 
 // optional names on the command line limit the run to those models

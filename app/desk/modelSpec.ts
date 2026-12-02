@@ -5,6 +5,7 @@ export type ModelPart = {
   match: string[]; // node-name prefixes (as exported from CAD) that make up this part
   title: string;
   body: string;
+  around?: number; // for parts centred on a shaft: put the tab on the part's rim, this many degrees round from the front
 };
 
 // A drawer that slides open in the inspect view, with parts inside (see drawerContents.ts).
@@ -23,6 +24,16 @@ export type ProjectModel = {
   parts: ModelPart[];
   drawers?: ModelDrawer[];
   testDrive?: TestDrive;
+  explode?: Explode; // an "Exploded view" button in the inspect view
+};
+
+// Exploded view: the assembly's parts spread apart along one axis (the shaft, for a gearbox), each layer of parts in
+// the order they stack. Parts sitting at the same height (a ring of pins) form one layer and move together.
+export type Explode = {
+  axis?: "x" | "y" | "z"; // in the stood-up model (Y is up); default: the assembly's thinnest dimension
+  parts?: string[]; // node-name prefixes of the parts that move; default: every part of the assembly
+  layers?: string[][]; // or the layers themselves, bottom to top along the axis, each a list of node-name prefixes
+  spread?: number; // gap between layers, as a fraction of the assembly's size along the axis (default 0.6)
 };
 
 // The delivery robot's test drive: the fork (and the payload on it) tips up about the servo shafts, the payload slides

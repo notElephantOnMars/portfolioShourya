@@ -4,11 +4,13 @@ import {
   BookOpen,
   ChevronDown,
   DoorOpen,
+  FoldVertical,
   Gauge,
   Download,
   Mail,
   Move3d,
   Power,
+  UnfoldVertical,
   Undo2,
 } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -106,6 +108,10 @@ export function DeskHero() {
   useEffect(() => {
     story.testDrive = driving;
   }, [driving]);
+  const [exploded, setExploded] = useState(false);
+  useEffect(() => {
+    story.exploded = exploded; // InspectStage spreads the parts toward this every frame
+  }, [exploded]);
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const fadeTo = useCallback((next: Mode) => {
@@ -118,6 +124,7 @@ export function DeskHero() {
         story.drawerOpen = [];
         setDrawersOpen([]);
         setDriving(false);
+        setExploded(false);
         setMode(next);
         timers.current.push(window.setTimeout(() => setFade(false), 120));
       }, FADE_MS),
@@ -351,6 +358,17 @@ export function DeskHero() {
                 onClick={() => setDriving((d) => !d)}
               >
                 <Gauge size={14} /> {driving ? "End test drive" : "Test drive"}
+              </button>
+            )}
+            {p.model.explode && (
+              <button
+                className="btn btn-primary inspect-door"
+                type="button"
+                aria-pressed={exploded}
+                onClick={() => setExploded((x) => !x)}
+              >
+                {exploded ? <FoldVertical size={14} /> : <UnfoldVertical size={14} />}{" "}
+                {exploded ? "Collapse" : "Exploded view"}
               </button>
             )}
             <button
