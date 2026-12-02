@@ -6,6 +6,7 @@ import {
   DoorOpen,
   FoldVertical,
   Gauge,
+  Images,
   Download,
   Mail,
   Move3d,
@@ -16,6 +17,7 @@ import {
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { asset } from "../asset";
+import { MediaGallery } from "../components/MediaGallery";
 import { projects } from "../projects";
 import { story } from "./story";
 import "./desk.css";
@@ -109,6 +111,7 @@ export function DeskHero() {
     story.testDrive = driving;
   }, [driving]);
   const [exploded, setExploded] = useState(false);
+  const [gallery, setGallery] = useState(false);
   useEffect(() => {
     story.exploded = exploded; // InspectStage spreads the parts toward this every frame
   }, [exploded]);
@@ -371,6 +374,11 @@ export function DeskHero() {
                 {exploded ? "Collapse" : "Exploded view"}
               </button>
             )}
+            {p.media && (
+              <button className="btn btn-ghost inspect-case" type="button" onClick={() => setGallery(true)}>
+                <Images size={14} /> Photos &amp; videos
+              </button>
+            )}
             <button
               className="btn btn-ghost inspect-case"
               type="button"
@@ -381,6 +389,7 @@ export function DeskHero() {
           </div>
         </div>
       )}
+      {gallery && p.media && <MediaGallery items={p.media} title={p.title} onClose={() => setGallery(false)} />}
       <div className={`desk-fade ${fade ? "is-on" : ""}`} aria-hidden />
     </section>
   );

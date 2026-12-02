@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { asset } from "../asset";
 import type { ProjectModel } from "../desk/modelSpec";
+import { MediaGallery, type MediaItem } from "./MediaGallery";
 
 export type Project = {
   rev: string;
@@ -14,12 +15,14 @@ export type Project = {
   deepDive?: string;
   model?: ProjectModel;
   logo?: string; // a team logo (white on transparent, in public/), shown on the hologram card
+  media?: MediaItem[]; // photos and videos from the build, opened as a gallery
 };
 
 // A project card whose case study expands in place (the .card.open styles in globals.css).
 // The hologram in the hero opens a card by sending an "open-project" event with the card's index.
 export function ProjectCard({ project: p, index }: { project: Project; index: number }) {
   const [open, setOpen] = useState(false);
+  const [gallery, setGallery] = useState(false);
   useEffect(() => {
     const onOpen = (e: Event) => (e as CustomEvent<number>).detail === index && setOpen(true);
     window.addEventListener("open-project", onOpen);
@@ -57,6 +60,11 @@ export function ProjectCard({ project: p, index }: { project: Project; index: nu
                 <p>{d.body}</p>
               </div>
             ))}
+            {p.media && (
+              <button className="card-link card-toggle" type="button" onClick={() => setGallery(true)} style={{ display: "inline-flex", marginTop: 14, marginRight: 24 }}>
+                <span>View photos &amp; videos</span> <span className="arrow">→</span>
+              </button>
+            )}
             {p.deepDive && (
               <a className="card-link" href={asset(p.deepDive)} style={{ display: "inline-flex", marginTop: 14 }}>
                 <span>Full build breakdown &amp; issues log</span> <span className="arrow">→</span>
@@ -65,6 +73,7 @@ export function ProjectCard({ project: p, index }: { project: Project; index: nu
           </div>
         </div>
       </div>
+      {gallery && p.media && <MediaGallery items={p.media} title={p.title} onClose={() => setGallery(false)} />}
     </article>
   );
 }
