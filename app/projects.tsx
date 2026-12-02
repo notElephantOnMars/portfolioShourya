@@ -137,36 +137,6 @@ export const projects: Project[] = [
     title: "Aston Martin One-77 — Full Surface Model",
     summary: "A from-scratch SolidWorks rebuild of the Aston Martin One-77, complete with a custom steering system that actually turns the wheels.",
     tags: ["SolidWorks", "Surface Modelling", "Tutorial-Guided"],
-    model: {
-      file: "aston.glb",
-      parts: [
-        {
-          match: ["Aston_Martin"],
-          title: "Body surfaces",
-          body: "Built with 3D projected curves to raise the surface detail, capturing the character lines of a modern car body.",
-        },
-        {
-          match: ["Lights"],
-          title: "Headlights",
-          body: "Ruled surfaces fill the patches and add debossed details like the headlight backplates.",
-        },
-        {
-          match: ["Door"],
-          title: "Door",
-          body: "Debossed details such as the door handles were added with ruled surfaces.",
-        },
-        {
-          match: ["Wheel27"],
-          title: "Steering",
-          body: "Beyond the tutorial: I designed a custom steering system so the front wheels actually turn.",
-        },
-        {
-          match: ["BrakeDIsc"],
-          title: "Wheels and brakes",
-          body: "Tyres, rims and brake discs assembled into the rest of the modelled car.",
-        },
-      ],
-    },
     details: [
       {
         heading: "Purpose",

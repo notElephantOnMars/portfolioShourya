@@ -379,7 +379,6 @@ const jobs = [
   // projects
   { name: "hinge", ratio: 0.6, edit: splitDoor },
   { name: "robot", ratio: 0.25, edit: async (doc) => (dropTinyParts(0.004)(doc), await addWheelBase(doc)) },
-  { name: "aston", ratio: 0.35, tex: 1024 },
   { name: "drawer" }, // assembled from STLs by scripts/build-drawer.mjs
   { name: "gearbox", ratio: 0.2, edit: nameGearbox }, // SolidWorks export of the cycloidal gearbox assembly
 ];

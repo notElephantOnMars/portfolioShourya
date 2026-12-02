@@ -1,7 +1,9 @@
 /* Tailwind's theme and utilities, without its reset (preflight), so the original styles below look exactly as before. */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+/* only scan the app code for class names: the default scan also reads public/ (videos, models, the resume) */
+@source "./";
 
 /* Original site styles, carried over unchanged except that fonts come from next/font (see app/layout.tsx). */
 :root{
