@@ -142,7 +142,7 @@ export const projects: Project[] = [
         body: "This was my first project in solar car, and there were many things I did not account for during this design process. A lack of design reviews prohibited an efficient design from being made, as collaboration increases creavity and innovation of every design. Some issues for this design include mounting arms from the door to the hinge, and a loose, almost wobbly hinge. I am working on fixing this currently and an increased importance in design reviews will surely help me achieve a better design.",
       },
     ],
-    deepDive: "door-hinge-deep-dive.html",
+    deepDive: "door-hinge-deep-dive",
     logo: "img/solar-car-logo.png", // University of Calgary Solar Car Team
     model: {
       file: "hinge.glb",
@@ -208,7 +208,7 @@ export const projects: Project[] = [
         body: "Balancing two different sensor feedback loops (wall-following distance control and line-following steering) taught me a lot about tuning control logic for competing priorities, and about how much fabrication tolerance matters when a robot has to repeat the same run over and over under a time limit.",
       },
     ],
-    deepDive: "delivery-robot-deep-dive.html",
+    deepDive: "delivery-robot-deep-dive",
     model: {
       file: "robot.glb",
       upZ: true,
