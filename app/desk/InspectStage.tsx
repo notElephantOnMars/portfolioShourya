@@ -4,7 +4,7 @@ import { Grid, OrbitControls, useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import type { ProjectModel } from "./modelSpec";
+import { THERMAL_STOPS, type ProjectModel } from "./modelSpec";
 import { drawerContents } from "./drawerContents";
 import { boundsOf, findParts, modelUrl, poseHinge, rigHinge, standUp } from "./models";
 import { story } from "./story";
@@ -112,6 +112,76 @@ function rigExplode(object: THREE.Object3D, ex: import("./modelSpec").Explode, w
   return { moves, reach: mid * step }; // reach: how far the outermost layers move, in metres
 }
 
+// ---- thermal view ----
+// blue to red, like the simulation's legend
+const MAX_SPOTS = 4;
+type ThermalRig = { meshes: { mesh: THREE.Mesh; normal: THREE.Material | THREE.Material[]; thermal: THREE.Material }[] };
+
+// The temperature is worked out for every pixel from where that point of the part sits when the model is at rest
+// (so a part keeps its colours as it moves in the exploded view): each mesh gets its own material holding its resting
+// transform; everything else is shared.
+function rigThermal(object: THREE.Object3D, th: import("./modelSpec").Thermal, whole: THREE.Box3): ThermalRig {
+  const spots = th.spots.slice(0, MAX_SPOTS).map((s) => new THREE.Vector4(s.u, s.v, s.r, s.rise));
+  while (spots.length < MAX_SPOTS) spots.push(new THREE.Vector4(0, 0, 1, 0));
+  const shared = {
+    uMin: { value: whole.min.clone() },
+    uSize: { value: whole.getSize(new THREE.Vector3()) },
+    uField: { value: new THREE.Vector4(th.base, th.warm, th.above, th.blend) },
+    uTilt: { value: th.tilt },
+    uRange: { value: new THREE.Vector2(th.min, th.max) },
+    uSpots: { value: spots },
+    uStops: { value: THERMAL_STOPS.map((c) => new THREE.Color(c)) },
+  };
+  const make = (rest: THREE.Matrix4) => {
+    const m = new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0 });
+    m.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, shared, { uRest: { value: rest } });
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform mat4 uRest;\nvarying vec3 vRest;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = (uRest * vec4(transformed, 1.0)).xyz;");
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+          varying vec3 vRest;
+          uniform vec3 uMin, uSize, uStops[${THERMAL_STOPS.length}];
+          uniform vec4 uField, uSpots[${MAX_SPOTS}];
+          uniform float uTilt;
+          uniform vec2 uRange;
+          vec3 thermal() {
+            vec2 p = (vRest.xy - uMin.xy) / uSize.xy; // u left to right, v bottom to top
+            float among = clamp((p.y - uField.z) / uField.w, 0.0, 1.0);
+            float spots = 0.0;
+            for (int i = 0; i < ${MAX_SPOTS}; i++) {
+              vec2 d = p - uSpots[i].xy;
+              spots += uSpots[i].w * exp(-dot(d, d) / (2.0 * uSpots[i].z * uSpots[i].z));
+            }
+            float t = clamp(uField.x + among * (uField.y + uTilt * (p.x - 0.5) + spots), uRange.x, uRange.y);
+            float x = (t - uRange.x) / (uRange.y - uRange.x) * ${(THERMAL_STOPS.length - 1).toFixed(1)};
+            int i = int(min(floor(x), ${(THERMAL_STOPS.length - 2).toFixed(1)}));
+            return mix(uStops[i], uStops[i + 1], x - float(i));
+          }`,
+        )
+        .replace("vec4 diffuseColor = vec4( diffuse, opacity );", "vec3 heat = thermal();\nvec4 diffuseColor = vec4( heat, opacity );")
+        // glow a little, like a false-colour plot, so the colours read even on faces turned away from the lights
+        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += heat * 0.38;");
+    };
+    m.customProgramCacheKey = () => "thermal";
+    return m;
+  };
+  const meshes: ThermalRig["meshes"] = [];
+  object.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (mesh.isMesh) meshes.push({ mesh, normal: mesh.material, thermal: make(mesh.matrixWorld.clone()) });
+  });
+  return { meshes };
+}
+
+// ---- section view ----
+// keep the part of the model on the near side of the plane (towards -axis), so the cut face looks at the camera
+const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+const CUT_COLOR = new THREE.Color("#4fc3f7");
+
 export function InspectStage({ spec, reducedMotion }: { spec: ProjectModel; reducedMotion: boolean }) {
   const { scene: source } = useGLTF(modelUrl(spec.file));
   const get = useThree((s) => s.get); // camera and scene are read (and changed) inside effects, not during render
@@ -155,7 +225,8 @@ export function InspectStage({ spec, reducedMotion }: { spec: ProjectModel; redu
       if (!nodes.length) return null;
       const pb = boundsOf(nodes);
       const center = pb.getCenter(new THREE.Vector3());
-      if (part.around !== undefined) {
+      if (part.pin) center.copy(pb.min).add(pb.getSize(new THREE.Vector3()).multiply(new THREE.Vector3(...part.pin)));
+      else if (part.around !== undefined) {
         // on the rim, round from the front (+Z) towards +X; concentric parts get spread around instead of stacking
         const r = Math.max(pb.max.x - pb.min.x, pb.max.z - pb.min.z) / 2;
         const a = THREE.MathUtils.degToRad(part.around);
@@ -268,7 +339,16 @@ export function InspectStage({ spec, reducedMotion }: { spec: ProjectModel; redu
       }
     }
     const explode = spec.explode ? rigExplode(object, spec.explode, whole) : null;
-    return { object, rig, whole, focus, parts, drawers, drive, explode };
+    const thermal = spec.thermal ? rigThermal(object, spec.thermal, whole) : null;
+    // every material the model can be drawn with, for the cutting plane
+    const materials = new Set<THREE.Material>();
+    object.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => materials.add(x));
+    });
+    thermal?.meshes.forEach((m) => materials.add(m.thermal));
+    materials.forEach((m) => (m.userData.side = m.side));
+    return { object, rig, whole, focus, parts, drawers, drive, explode, thermal, materials: [...materials] };
   }, [source, spec]);
 
   // frame the focus on entry, with a short dolly-in; open the stage up (no fog, brighter reflections) while here
@@ -298,8 +378,14 @@ export function InspectStage({ spec, reducedMotion }: { spec: ProjectModel; redu
     story.drawerOpen = built.drawers.map(() => false);
     story.testDrive = false;
     story.exploded = false;
+    story.section.on = false;
+    story.thermal = false;
     exploding.current = { shown: false, t: 0 };
+    const { gl } = get();
+    const clipping = gl.localClippingEnabled;
+    gl.localClippingEnabled = true;
     return () => {
+      gl.localClippingEnabled = clipping;
       cam.near = prev.near;
       cam.far = prev.far;
       cam.updateProjectionMatrix();
@@ -312,6 +398,13 @@ export function InspectStage({ spec, reducedMotion }: { spec: ProjectModel; redu
   }, [built, get, radius, center, wholeRadius, reducedMotion]);
 
   const door = useRef(0);
+  const shown = useRef({ thermal: false, section: false });
+  const cut = useRef(new THREE.Plane(new THREE.Vector3(0, 0, -1), 0)); // the section view's cutting plane
+  const cutMark = useRef<THREE.Group>(null);
+  // a new model starts uncut and in its own colours
+  useEffect(() => {
+    shown.current = { thermal: false, section: false };
+  }, [built]);
   const drive = useRef({ lift: 0, shownLift: 0, slide: 0, shownSlide: 0, speed: 0, angle: 0 });
   const slideShift = useMemo(() => new THREE.Vector3(), []);
   const lit = useRef(-1);
@@ -375,6 +468,41 @@ export function InspectStage({ spec, reducedMotion }: { spec: ProjectModel; redu
       ex.moves.forEach((m) => m.node.position.copy(m.base).addScaledVector(m.offset, e));
       built.object.updateMatrixWorld(true);
     }
+    // thermal view: swap every mesh to the thermal colours, or back
+    const th = built.thermal;
+    if (th && shown.current.thermal !== story.thermal) {
+      shown.current.thermal = story.thermal;
+      th.meshes.forEach(({ mesh, normal, thermal }) => (mesh.material = story.thermal ? thermal : normal));
+    }
+    // section view: turn the cutting plane on or off, then slide it to where it's asked to be
+    const sec = story.section;
+    if (spec.section && shown.current.section !== sec.on) {
+      shown.current.section = sec.on;
+      built.materials.forEach((m) => {
+        m.clippingPlanes = sec.on ? [cut.current] : null;
+        m.side = sec.on ? THREE.DoubleSide : m.userData.side; // see into the cut parts
+        m.needsUpdate = true;
+      });
+      if (cutMark.current) cutMark.current.visible = sec.on;
+    }
+    if (spec.section && sec.on) {
+      const axis = AXES[sec.axis];
+      const k = "xyz".indexOf(sec.axis);
+      const lo = built.whole.min.getComponent(k), hi = built.whole.max.getComponent(k);
+      // a hair inside each end, so 0 and 1 still show a sliver of the model
+      const at = THREE.MathUtils.lerp(lo + (hi - lo) * 0.004, hi - (hi - lo) * 0.004, sec.at);
+      cut.current.normal.copy(axis).negate();
+      cut.current.constant = at;
+      const mark = cutMark.current;
+      if (mark) {
+        const c = built.whole.getCenter(v);
+        mark.position.copy(c).setComponent(k, at);
+        mark.quaternion.setFromUnitVectors(AXES.z, axis);
+        const size = built.whole.getSize(new THREE.Vector3());
+        const [a, b] = sec.axis === "x" ? [size.z, size.y] : sec.axis === "y" ? [size.x, size.z] : [size.x, size.y];
+        mark.scale.set(a * 1.06, b * 1.06, 1);
+      }
+    }
     // drawers: slide toward open or closed
     built.drawers.forEach((d, i) => {
       const want = story.drawerOpen[i] ? 1 : 0;
@@ -420,6 +548,19 @@ export function InspectStage({ spec, reducedMotion }: { spec: ProjectModel; redu
   return (
     <group>
       <primitive object={built.object} />
+      {spec.section && (
+        // the cutting plane: a faint pane with an outline, where the model is cut
+        <group ref={cutMark} visible={false}>
+          <mesh renderOrder={2}>
+            <planeGeometry args={[1, 1]} />
+            <meshBasicMaterial color={CUT_COLOR} transparent opacity={0.07} side={THREE.DoubleSide} depthWrite={false} />
+          </mesh>
+          <lineSegments renderOrder={2}>
+            <edgesGeometry args={[new THREE.PlaneGeometry(1, 1)]} />
+            <lineBasicMaterial color={CUT_COLOR} transparent opacity={0.8} />
+          </lineSegments>
+        </group>
+      )}
       <Grid
         position={[center.x, floorY - radius * 0.002, center.z]}
         infiniteGrid

@@ -370,10 +370,16 @@ kbd {
   padding: 8px 8px 8px 16px;
   width: max-content;
   max-width: calc(100vw - 32px);
+  flex-wrap: wrap;
+  justify-content: center;
   background: rgba(11, 15, 22, 0.78);
   backdrop-filter: blur(10px);
   border: 1px solid var(--border);
   border-radius: 10px;
+}
+/* with many buttons, the hint would push the bar onto two lines */
+.inspect-bar:has(> button:nth-of-type(5)) .inspect-hint {
+  display: none;
 }
 .inspect-hint {
   display: inline-flex;
@@ -396,6 +402,129 @@ kbd {
 }
 .inspect-case {
   color: var(--text-muted);
+}
+.inspect-door.is-thermal {
+  background: linear-gradient(90deg, #1f7bff, #2ee05a, #ff9a1a, #e8160f);
+  color: #fff;
+}
+
+/* section and thermal panels, stacked bottom-left above the bar */
+.inspect-side {
+  position: absolute;
+  left: 24px;
+  bottom: 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 260px;
+  pointer-events: none;
+}
+.inspect-side > * {
+  pointer-events: auto;
+}
+.inspect-panel {
+  padding: 12px 14px;
+  background: rgba(11, 15, 22, 0.82);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.inspect-panel p {
+  margin: 8px 0 0;
+  line-height: 1.45;
+}
+.inspect-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+.inspect-axes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.inspect-axes button {
+  padding: 5px 9px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.inspect-axes button[aria-pressed="true"] {
+  color: var(--bg);
+  background: var(--cyan);
+  border-color: var(--cyan);
+}
+.inspect-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.inspect-slider input {
+  width: 100%;
+  accent-color: var(--cyan);
+}
+.thermal-scale {
+  height: 10px;
+  border-radius: 3px;
+}
+.thermal-ticks {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+}
+
+/* the report's figures: a column of thumbnails on the right, each opening the gallery */
+.inspect-figures {
+  position: absolute;
+  top: 90px;
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 150px;
+  padding: 10px;
+  background: rgba(11, 15, 22, 0.78);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.inspect-figures .inspect-panel-title {
+  margin-bottom: 2px;
+}
+.inspect-figures button {
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #222;
+  cursor: pointer;
+  aspect-ratio: 16 / 9;
+}
+.inspect-figures button:hover,
+.inspect-figures button:focus-visible {
+  border-color: var(--cyan);
+}
+.inspect-figures img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 /* part tabs: a small square over each part; hovering opens a card with the details */
@@ -594,6 +723,55 @@ kbd {
   }
   .inspect-hint {
     display: none;
+  }
+  /* the buttons sit two to a row, compact, so the bar stays short */
+  .inspect-bar {
+    bottom: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 6px;
+    width: calc(100vw - 32px);
+  }
+  .inspect-bar > button {
+    justify-content: center;
+    padding: 8px 6px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .inspect-bar > button:last-of-type:nth-of-type(odd) {
+    grid-column: 1 / -1;
+  }
+  /* the panels stack just above the bar; the report figures go up top, under the title */
+  .inspect-side {
+    left: 16px;
+    right: 16px;
+    bottom: var(--bar-h, 150px);
+    width: auto;
+    gap: 6px;
+  }
+  .inspect-panel {
+    padding: 8px 10px;
+  }
+  .inspect-panel .thermal-note {
+    display: none;
+  }
+  .inspect-figures {
+    top: 168px;
+    bottom: auto;
+    left: 16px;
+    right: 16px;
+    justify-content: center;
+    flex-direction: row;
+    width: auto;
+    max-width: calc(100vw - 32px);
+    overflow-x: auto;
+  }
+  .inspect-figures .inspect-panel-title {
+    display: none;
+  }
+  .inspect-figures button {
+    flex: 0 0 72px;
   }
   .inspect-tab-card {
     width: 200px;

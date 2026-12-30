@@ -345,4 +345,104 @@ export const projects: Project[] = [
       },
     ],
   },
+  {
+    rev: "REV F",
+    video: "battery-thumb.mp4",
+    title: "Battery Enclosure — SIEMENS FSGP 2026 Challenge",
+    summary:
+      "A forced-air battery enclosure for 48 cells in six modules, designed with Albert Kalayil for the SIEMENS challenge at FSGP 2026 and checked with CFD and thermal simulation: no cell went over the 140 °F limit.",
+    tags: ["CFD", "Thermal Analysis", "Onshape", "Airflow Design"],
+    media: [
+      {
+        src: "img/battery/thermal-sim.jpg",
+        caption: "Figure 2: temperature simulation of the enclosure, cut through the modules. The hottest cells, in the middle of the lower row, peak at 137.4 °F, under the 140 °F limit.",
+      },
+      {
+        src: "img/battery/airflow-sim.jpg",
+        caption: "Figure 3: airflow and velocity simulation. Air enters the chamber at the bottom, is forced up through the diagonal paths between the cells, and leaves through the three exhaust fans on top.",
+      },
+      {
+        src: "img/battery/inlets-front.jpg",
+        caption: "Figure 1 (front): the forced-air inlets (green) and exhaust outlets (blue) on the enclosure.",
+      },
+      {
+        src: "img/battery/inlets-rear.jpg",
+        caption: "Figure 1 (rear): the other side of the enclosure, with its inlet and the three exhaust outlets.",
+      },
+    ],
+    logo: "img/solar-car-logo.png", // University of Calgary Solar Car Team
+    model: {
+      file: "battery.glb",
+      figures: true,
+      section: true,
+      thermal: {
+        min: 68,
+        max: 137.4,
+        unit: "°F",
+        // an illustration of the report's temperature plot: the air chamber at the bottom stays near the 80 °F inlet
+        // air, the modules warm up above it, the cells in the middle of the lower row (module 2) are the hottest, the
+        // middle of the upper row is next, and the right-hand modules run cooler than the left
+        base: 71,
+        warm: 34,
+        above: 0.3,
+        blend: 0.12,
+        tilt: -9,
+        spots: [
+          { u: 0.535, v: 0.52, r: 0.085, rise: 32 },
+          { u: 0.46, v: 0.78, r: 0.09, rise: 12 },
+        ],
+        note: "An illustration of where the report's simulation found the hot spots (Figure 2), not the simulation data itself. Peak cell temperature: 137.4 °F.",
+      },
+      explode: {
+        axis: "z",
+        spread: 0.9,
+        // back to front along the cells' axis: the enclosure, each module's back plates, the cells, the front plates
+        layers: [["Enclosure"], ["Plate Back"], ["Cell"], ["Plate Front"]],
+      },
+      parts: [
+        {
+          match: ["Enclosure"],
+          title: "Enclosure",
+          pin: [0.5, 0.97, 0.55],
+          body: "Four 2.5 in forced-air inlets (25 mph, 80 °F ambient) feed the chamber at the bottom. Three 3.2 in exhaust fans on top move 35 CFM each, for 6 W of fan power in total.",
+        },
+        {
+          match: ["Cell M2"],
+          title: "Hottest module",
+          pin: [0.5, 0.5, 1],
+          body: "The middle of the lower row runs hottest, peaking at 137.4 °F. That's under the 140 °F limit, and no cell in the pack went over it.",
+        },
+        {
+          match: ["Cell"],
+          title: "48 cells",
+          pin: [0.12, 0.85, 1],
+          body: "Six modules of 8 cells. The plates holding the cells couldn't be changed, so the modules are packed as tightly as possible and the air is steered along the diagonal paths between the cells.",
+        },
+        {
+          match: ["Plate Front"],
+          title: "Module plates",
+          pin: [0.9, 0.85, 1],
+          body: "The fixed module plates set the cell spacing. The enclosure's internal air volume, 334.08 in³, was found by filling it with an auto-generated fluid region in the simulation.",
+        },
+      ],
+    },
+    details: [
+      {
+        heading: "Purpose",
+        body: "For the SIEMENS challenge at FSGP 2026, Albert Kalayil and I designed a battery enclosure for six modules of 8 cells each. The goal was to keep every cell under 140 °F while keeping the enclosure itself as small as possible.",
+      },
+      {
+        heading: "Design",
+        body: "The plates holding the cells were fixed, so we packed the modules as tightly as their geometry allowed and shaped the enclosure to force air along the diagonal paths between the cells. Four 2.5 in inlets bring in air at 25 mph and 80 °F into a chamber below the modules, and three 3.2 in fans on top exhaust 35 CFM each, using 6 W in total.",
+      },
+      {
+        heading: "CFD and thermal analysis",
+        body: "We ran a combined airflow and heat-transfer simulation of the whole enclosure. The velocity plot showed the air rising through the diagonal channels between the cells, and the temperature plot put the hottest cells in the middle of the lower row, peaking at 137.4 °F. Zero cells went over the 140 °F limit. Use the Thermal view in the 3D model above to see where the hot spots were.",
+      },
+      {
+        heading: "What I'd improve",
+        body: "With more time, we would reshape the inside of the enclosure to tidy up some of the uncontrolled airflow lines, and spread out the concentrated hot areas around the middle modules.",
+      },
+    ],
+  },
 ];

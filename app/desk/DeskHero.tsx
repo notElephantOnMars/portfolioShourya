@@ -11,6 +11,8 @@ import {
   Mail,
   Move3d,
   Power,
+  Scissors,
+  Thermometer,
   UnfoldVertical,
   Undo2,
 } from "lucide-react";
@@ -20,6 +22,7 @@ import { asset } from "../asset";
 import { MediaGallery } from "../components/MediaGallery";
 import { projects } from "../projects";
 import { story } from "./story";
+import { thermalGradient } from "./modelSpec";
 import "./desk.css";
 
 // The 3D scene only runs in the browser, so it's loaded there (and split out of the page's main bundle).
@@ -111,7 +114,16 @@ export function DeskHero() {
     story.testDrive = driving;
   }, [driving]);
   const [exploded, setExploded] = useState(false);
-  const [gallery, setGallery] = useState(false);
+  const [gallery, setGallery] = useState<number | null>(null); // the gallery, open at this item
+  // section view: on, the axis it cuts across, and where along it (0..1); thermal view
+  const [section, setSection] = useState<{ on: boolean; axis: "x" | "y" | "z"; at: number }>({ on: false, axis: "z", at: 0.5 });
+  const [thermal, setThermal] = useState(false);
+  useEffect(() => {
+    story.section = section; // InspectStage moves the cutting plane to this every frame
+  }, [section]);
+  useEffect(() => {
+    story.thermal = thermal;
+  }, [thermal]);
   useEffect(() => {
     story.exploded = exploded; // InspectStage spreads the parts toward this every frame
   }, [exploded]);
@@ -128,6 +140,8 @@ export function DeskHero() {
         setDrawersOpen([]);
         setDriving(false);
         setExploded(false);
+        setSection((s) => ({ ...s, on: false, at: 0.5 }));
+        setThermal(false);
         setMode(next);
         timers.current.push(window.setTimeout(() => setFade(false), 120));
       }, FADE_MS),
@@ -338,6 +352,81 @@ export function DeskHero() {
             </span>
             <h2>{p.title}</h2>
           </div>
+          <div className="inspect-side">
+          {/* section view: which way to cut, and a slider to move the cut through the model */}
+          {p.model.section && section.on && (
+            <div className="inspect-panel inspect-section" role="group" aria-label="Section view">
+              <span className="inspect-panel-title">
+                <Scissors size={13} aria-hidden /> Section view
+              </span>
+              <div className="inspect-axes">
+                {(
+                  [
+                    ["z", "Front to back"],
+                    ["y", "Top to bottom"],
+                    ["x", "Side to side"],
+                  ] as const
+                ).map(([axis, label]) => (
+                  <button
+                    key={axis}
+                    type="button"
+                    aria-pressed={section.axis === axis}
+                    onClick={() => setSection((s) => ({ ...s, axis }))}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <label className="inspect-slider">
+                <span>Cut position</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.005}
+                  value={section.at}
+                  onChange={(e) => setSection((s) => ({ ...s, at: +e.target.value }))}
+                />
+              </label>
+            </div>
+          )}
+          {/* thermal view: the colour scale, and where the colours come from */}
+          {p.model.thermal && thermal && (
+            <div className="inspect-panel inspect-thermal" role="note" aria-label="Thermal view colour scale">
+              <span className="inspect-panel-title">
+                <Thermometer size={13} aria-hidden /> Thermal view
+              </span>
+              <div className="thermal-scale" style={{ background: `linear-gradient(90deg, ${thermalGradient})` }} />
+              <div className="thermal-ticks">
+                <span>
+                  {p.model.thermal.min}
+                  {p.model.thermal.unit}
+                </span>
+                <span>
+                  {p.model.thermal.max}
+                  {p.model.thermal.unit}
+                </span>
+              </div>
+              <p className="thermal-note">{p.model.thermal.note}</p>
+            </div>
+          )}
+          </div>
+          {/* the report's figures, beside the model; each opens in the gallery */}
+          {p.model.figures && p.media && (
+            <div className="inspect-figures" aria-label="Figures from the report">
+              <span className="inspect-panel-title">
+                <Images size={13} aria-hidden /> From the report
+              </span>
+              {p.media.map((m, i) =>
+                m.video ? null : (
+                  <button key={m.src} type="button" onClick={() => setGallery(i)} aria-label={`Open figure: ${m.caption}`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a static export can't optimise images */}
+                    <img src={asset(m.src)} alt="" loading="lazy" />
+                  </button>
+                ),
+              )}
+            </div>
+          )}
           <div className="inspect-bar">
             <span className="inspect-hint">
               <Move3d size={15} aria-hidden /> Drag to orbit · scroll to zoom ·
@@ -374,8 +463,28 @@ export function DeskHero() {
                 {exploded ? "Collapse" : "Exploded view"}
               </button>
             )}
+            {p.model.section && (
+              <button
+                className="btn btn-primary inspect-door"
+                type="button"
+                aria-pressed={section.on}
+                onClick={() => setSection((s) => ({ ...s, on: !s.on }))}
+              >
+                <Scissors size={14} /> {section.on ? "End section view" : "Section view"}
+              </button>
+            )}
+            {p.model.thermal && (
+              <button
+                className={`btn btn-primary inspect-door ${thermal ? "is-thermal" : ""}`}
+                type="button"
+                aria-pressed={thermal}
+                onClick={() => setThermal((t) => !t)}
+              >
+                <Thermometer size={14} /> {thermal ? "Normal view" : "Thermal view"}
+              </button>
+            )}
             {p.media && (
-              <button className="btn btn-ghost inspect-case" type="button" onClick={() => setGallery(true)}>
+              <button className="btn btn-ghost inspect-case" type="button" onClick={() => setGallery(0)}>
                 <Images size={14} /> Photos &amp; videos
               </button>
             )}
@@ -389,7 +498,7 @@ export function DeskHero() {
           </div>
         </div>
       )}
-      {gallery && p.media && <MediaGallery items={p.media} title={p.title} onClose={() => setGallery(false)} />}
+      {gallery !== null && p.media && <MediaGallery items={p.media} title={p.title} start={gallery} onClose={() => setGallery(null)} />}
       <div className={`desk-fade ${fade ? "is-on" : ""}`} aria-hidden />
     </section>
   );

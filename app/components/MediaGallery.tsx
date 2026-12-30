@@ -11,8 +11,8 @@ export type MediaItem = { src: string; caption: string; video?: boolean };
 // A full-screen gallery: the current photo or video large, captioned, with a strip of thumbnails below.
 // Arrow keys step through it and Escape closes it. Its keys are caught before the page's own (the hologram uses the
 // same ones), and it's drawn on <body> so nothing on the page can clip it.
-export function MediaGallery({ items, title, onClose }: { items: MediaItem[]; title: string; onClose: () => void }) {
-  const [i, setI] = useState(0);
+export function MediaGallery({ items, title, onClose, start = 0 }: { items: MediaItem[]; title: string; onClose: () => void; start?: number }) {
+  const [i, setI] = useState(start);
   const n = items.length;
   const step = (d: number) => setI((x) => (x + d + n) % n);
 

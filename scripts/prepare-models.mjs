@@ -370,6 +370,52 @@ function nameGearbox(doc) {
   dropTinyParts(0.003)(doc);
 }
 
+// The SIEMENS challenge battery enclosure (Onshape export): one enclosure shell ("Part 1"), six battery modules of
+// two end plates each, and 8 cells per module, every cell named after its slot in the module ("Cell 5"), so the same
+// names repeat in every module. Stand it up (the export has the cells' axis along Y and up along X, so turn it so up
+// is Y, the modules spread left to right along X and the cells point at the viewer along Z), then name every part by
+// its module: modules are numbered row by row from the bottom left ("M1".."M6"), plates are "Plate Back" (the
+// plate furthest from the viewer) or "Plate Front", and cells are "Cell M<n>-<k>".
+function nameBattery(doc) {
+  const top = doc.getRoot().listScenes()[0].listChildren()[0];
+  const kids = top.listChildren();
+  const plates = kids.filter((n) => /BATTERY_MODULE/.test(n.getName()));
+  // before the turn: X is up, Z runs left to right, Y is the cells' axis
+  const mid = (n) => {
+    const b = getBounds(n);
+    return [0, 1, 2].map((k) => (b.min[k] + b.max[k]) / 2);
+  };
+  const front = plates.filter((n) => /^occurrence of MIRROR/.test(n.getName()));
+  const rows = [...new Set(front.map((n) => Math.round(mid(n)[0] * 1000)))].sort((a, b) => a - b);
+  const modules = front
+    .map((n) => ({ n, c: mid(n), b: getBounds(n) }))
+    .sort((a, b) => Math.round(a.c[0] * 1000) - Math.round(b.c[0] * 1000) || a.c[2] - b.c[2]);
+  if (modules.length !== 6 || rows.length !== 2) throw new Error(`expected 6 modules in 2 rows, found ${modules.length} in ${rows.length}`);
+  const which = (n) => {
+    const c = mid(n);
+    const i = modules.findIndex((m) => c[0] > m.b.min[0] - 1e-4 && c[0] < m.b.max[0] + 1e-4 && c[2] > m.b.min[2] - 1e-4 && c[2] < m.b.max[2] + 1e-4);
+    if (i < 0) throw new Error(`no module holds ${n.getName()}`);
+    return i + 1;
+  };
+  const cells = new Map();
+  for (const n of kids) {
+    const name = n.getName();
+    let label;
+    if (name === "occurrence of Part 1") label = "Enclosure";
+    else if (/^occurrence of MIRROR/.test(name)) label = `Plate Front M${which(n)}`;
+    else if (/BATTERY_MODULE/.test(name)) label = `Plate Back M${which(n)}`;
+    else if (/Cell/.test(name)) {
+      const m = which(n);
+      cells.set(m, (cells.get(m) ?? 0) + 1);
+      label = `Cell M${m}-${cells.get(m)}`;
+    } else continue;
+    n.setName(label);
+    n.listChildren().forEach((c) => c.setName(`${label} mesh`));
+  }
+  top.setRotation([0.5, 0.5, 0.5, 0.5]); // a 120° turn about (1,1,1): X -> Y (up), Y -> Z (towards the viewer), Z -> X
+  console.log(`  ${modules.length} modules, ${[...cells.values()].reduce((a, b) => a + b, 0)} cells`);
+}
+
 const jobs = [
   // figures
   { name: "goku", tex: 1024 },
@@ -381,6 +427,7 @@ const jobs = [
   { name: "robot", ratio: 0.25, edit: async (doc) => (dropTinyParts(0.004)(doc), await addWheelBase(doc)) },
   { name: "drawer" }, // assembled from STLs by scripts/build-drawer.mjs
   { name: "gearbox", ratio: 0.2, edit: nameGearbox }, // SolidWorks export of the cycloidal gearbox assembly
+  { name: "battery", ratio: 0.5, edit: nameBattery }, // Onshape export of the SIEMENS challenge battery enclosure
 ];
 
 // optional names on the command line limit the run to those models

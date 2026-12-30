@@ -6,6 +6,7 @@ export type ModelPart = {
   title: string;
   body: string;
   around?: number; // for parts centred on a shaft: put the tab on the part's rim, this many degrees round from the front
+  pin?: [number, number, number]; // or put the tab here, as fractions (0..1) of the part's bounds along X, Y and Z
 };
 
 // A drawer that slides open in the inspect view, with parts inside (see drawerContents.ts).
@@ -25,6 +26,28 @@ export type ProjectModel = {
   drawers?: ModelDrawer[];
   testDrive?: TestDrive;
   explode?: Explode; // an "Exploded view" button in the inspect view
+  section?: boolean; // a "Section view" button: a cutting plane that can be slid through the model along any axis
+  thermal?: Thermal; // a "Thermal view" button: colours every part by an approximate temperature field
+  figures?: boolean; // show the project's photos (its media) as a strip of thumbnails beside the model
+};
+
+// Thermal view: a temperature (in `unit`) for every point of the model, from blue at `min` to red at `max`. Points are
+// placed as fractions (0..1) of the assembly's resting bounds: u left to right (X), v bottom to top (Y). The temperature
+// starts at `base`, rises by `warm` above v = `above` (blending in over `blend`), leans by `tilt` from left to right,
+// and adds a bump for each hot spot (centre, radius and height above the rest; up to 4). Each point is coloured from
+// where it sits with the model at rest, so a part keeps its colours as it moves (exploded view). It's an illustration of a simulation result, not
+// the result itself: `note` says where it's from.
+export type Thermal = {
+  min: number;
+  max: number;
+  unit: string;
+  base: number;
+  warm: number;
+  above: number;
+  blend: number;
+  tilt: number;
+  spots: { u: number; v: number; r: number; rise: number }[];
+  note: string;
 };
 
 // Exploded view: the assembly's parts spread apart along one axis (the shaft, for a gearbox), each layer of parts in
@@ -44,3 +67,7 @@ export type TestDrive = {
   servos: string; // node-name prefix of the two lift servos; their shafts set the pivot
   wheels: string; // node-name prefix of each wheel (with its tyre)
 };
+
+// the thermal view's colours, blue to red like the simulation's legend (shared by the model and its colour scale)
+export const THERMAL_STOPS = ["#1a1ad6", "#1f7bff", "#12c8d8", "#2ee05a", "#d8e62a", "#ff9a1a", "#e8160f"];
+export const thermalGradient = THERMAL_STOPS.join(", ");

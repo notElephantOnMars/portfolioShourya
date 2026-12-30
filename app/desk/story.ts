@@ -4,7 +4,8 @@
 // Inspect view: inspecting (desk hidden), tabEls (the part tabs, positioned by InspectStage), hoverPart (the part
 // whose tab is hovered, -1 for none), doorTarget (0 closed / 1 open, for the solar car door), drawerEls and drawerOpen
 // (the drawer markers, and which drawers are asked to be open), testDrive (the delivery robot is running its test),
-// exploded (the model is asked to spread into its exploded view).
+// exploded (the model is asked to spread into its exploded view), section (the cutting plane: on, the axis it cuts
+// across, and where along that axis, 0..1 of the model's size), thermal (the model is drawn in its thermal colours).
 export const story: {
   p: number;
   screenEl: HTMLElement | null;
@@ -16,7 +17,22 @@ export const story: {
   drawerOpen: boolean[];
   testDrive: boolean;
   exploded: boolean;
-} = { p: 0, screenEl: null, inspecting: false, tabEls: [], hoverPart: -1, doorTarget: 0, drawerEls: [], drawerOpen: [], testDrive: false, exploded: false };
+  section: { on: boolean; axis: "x" | "y" | "z"; at: number };
+  thermal: boolean;
+} = {
+  p: 0,
+  screenEl: null,
+  inspecting: false,
+  tabEls: [],
+  hoverPart: -1,
+  doorTarget: 0,
+  drawerEls: [],
+  drawerOpen: [],
+  testDrive: false,
+  exploded: false,
+  section: { on: false, axis: "z", at: 0.5 },
+  thermal: false,
+};
 
 export const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 export const smoothstep = (a: number, b: number, x: number) => {
