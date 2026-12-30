@@ -16,6 +16,7 @@ export type Project = {
   model?: ProjectModel;
   logo?: string; // a team logo (white on transparent, in public/), shown on the hologram card
   media?: MediaItem[]; // photos and videos from the build, opened as a gallery
+  hologram?: false; // leave it off the desk's hologram; it's still listed under Selected Work
 };
 
 // A project card whose case study expands in place (the .card.open styles in globals.css).

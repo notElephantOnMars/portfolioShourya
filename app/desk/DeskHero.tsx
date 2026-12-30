@@ -79,6 +79,11 @@ function LitText({ text, lit }: { text: string; lit: Record<number, number> }) {
   ));
 }
 
+// the projects the hologram cycles through (every project is still listed under Selected Work)
+const onDesk = projects.filter((p) => p.hologram !== false);
+// a hologram project's place in the full list, where its card is
+const cardOf = (i: number) => projects.indexOf(onDesk[i]);
+
 // Opens a project's case study in the "Selected Work" section below (ProjectCard listens for this).
 export function openProject(i: number) {
   window.dispatchEvent(new CustomEvent("open-project", { detail: i }));
@@ -99,7 +104,7 @@ export function DeskHero() {
     return () => q.removeEventListener("change", set);
   }, []);
 
-  const n = projects.length;
+  const n = onDesk.length;
   const step = useCallback(
     (d: number) => setIndex((i) => (i + d + n) % n),
     [n],
@@ -155,7 +160,7 @@ export function DeskHero() {
   }, []);
   // selecting a project: inspect its 3D model if it has one, otherwise open its case study
   const select = useCallback(
-    (i: number) => (projects[i].model ? fadeTo("inspect") : openProject(i)),
+    (i: number) => (onDesk[i].model ? fadeTo("inspect") : openProject(cardOf(i))),
     [fadeTo],
   );
   const toggleDrawer = (i: number) =>
@@ -191,13 +196,13 @@ export function DeskHero() {
     return () => window.removeEventListener("keydown", onKey);
   }, [mode, index, step, back, select, fadeTo]);
 
-  const p = projects[index];
+  const p = onDesk[index];
   const on = mode === "intro" ? 0 : -1; // tab order: screen controls only while they're showing
   return (
     <section className="desk-hero" aria-label="Shourya's workbench">
       <div className="desk-canvas">
         <Scene
-          projects={projects}
+          projects={onDesk}
           index={index}
           zoomed={mode !== "intro"}
           reducedMotion={reducedMotion}
@@ -531,7 +536,7 @@ export function DeskHero() {
             <button
               className="btn btn-ghost inspect-case"
               type="button"
-              onClick={() => openProject(index)}
+              onClick={() => openProject(cardOf(index))}
             >
               <BookOpen size={14} /> Full case study
             </button>

@@ -250,6 +250,7 @@ export const projects: Project[] = [
   },
   {
     rev: "REV D",
+    hologram: false,
     video: "LinkedInVid.mp4",
     title: "Aston Martin One-77 — Full Surface Model",
     summary: "A from-scratch SolidWorks rebuild of the Aston Martin One-77, complete with a custom steering system that actually turns the wheels.",
