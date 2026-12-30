@@ -375,6 +375,33 @@ export const projects: Project[] = [
       file: "battery.glb",
       figures: true,
       section: true,
+      // the report's velocity plot (Figure 3), redrawn: in at the four inlets (one at the front, three at the back of
+      // the air chamber), round the chamber, up the diagonal channels between the cells' columns and out the three
+      // fans; the fastest air runs up a channel on the right, as in the plot
+      airflow: {
+        inlets: [
+          { at: [0.081, 0.039, 0.213], dir: [0, 0, -1], r: 0.032 },
+          { at: [-0.0345, 0.039, 0.112], dir: [0, 0, 1], r: 0.032 },
+          { at: [0.081, 0.039, 0.112], dir: [0, 0, 1], r: 0.032 },
+          { at: [0.1955, 0.039, 0.112], dir: [0, 0, 1], r: 0.032 },
+        ],
+        outlets: [
+          { at: [-0.0835, 0.196, 0.1625], r: 0.04 },
+          { at: [0.039, 0.196, 0.1625], r: 0.04 },
+          { at: [0.1595, 0.196, 0.1625], r: 0.04 },
+        ],
+        cells: "Cell",
+        slope: 0.5588,
+        box: { x: [-0.15, 0.262], z: [0.12, 0.205] },
+        chamber: [0.004, 0.074],
+        modules: [0.077, 0.189],
+        channelZ: [0.146, 0.181],
+        fast: [
+          { channel: 0.241, boost: 0.6 },
+          { channel: 0.039, boost: 0.22 },
+        ],
+        note: "An illustration of how the air moved in the report's velocity plot (Figure 3), not the simulation data itself: in through the four inlets, round the chamber at the bottom, up the channels between the cells and out through the three fans.",
+      },
       thermal: {
         min: 68,
         max: 137.4,

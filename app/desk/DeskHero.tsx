@@ -15,6 +15,7 @@ import {
   Thermometer,
   UnfoldVertical,
   Undo2,
+  Wind,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -118,12 +119,16 @@ export function DeskHero() {
   // section view: on, the axis it cuts across, and where along it (0..1); thermal view
   const [section, setSection] = useState<{ on: boolean; axis: "x" | "y" | "z"; at: number }>({ on: false, axis: "z", at: 0.5 });
   const [thermal, setThermal] = useState(false);
+  const [airflow, setAirflow] = useState(false); // the airflow view (never with the thermal view, nor exploded)
   useEffect(() => {
     story.section = section; // InspectStage moves the cutting plane to this every frame
   }, [section]);
   useEffect(() => {
     story.thermal = thermal;
   }, [thermal]);
+  useEffect(() => {
+    story.airflow = airflow;
+  }, [airflow]);
   useEffect(() => {
     story.exploded = exploded; // InspectStage spreads the parts toward this every frame
   }, [exploded]);
@@ -142,6 +147,7 @@ export function DeskHero() {
         setExploded(false);
         setSection((s) => ({ ...s, on: false, at: 0.5 }));
         setThermal(false);
+        setAirflow(false);
         setMode(next);
         timers.current.push(window.setTimeout(() => setFade(false), 120));
       }, FADE_MS),
@@ -390,6 +396,20 @@ export function DeskHero() {
               </label>
             </div>
           )}
+          {/* airflow view: what the colours mean, and where the picture comes from */}
+          {p.model.airflow && airflow && (
+            <div className="inspect-panel inspect-thermal" role="note" aria-label="Airflow view colour scale">
+              <span className="inspect-panel-title">
+                <Wind size={13} aria-hidden /> Airflow view
+              </span>
+              <div className="thermal-scale" style={{ background: `linear-gradient(90deg, ${thermalGradient})` }} />
+              <div className="thermal-ticks">
+                <span>Slow</span>
+                <span>Fast</span>
+              </div>
+              <p className="thermal-note">{p.model.airflow.note}</p>
+            </div>
+          )}
           {/* thermal view: the colour scale, and where the colours come from */}
           {p.model.thermal && thermal && (
             <div className="inspect-panel inspect-thermal" role="note" aria-label="Thermal view colour scale">
@@ -457,7 +477,10 @@ export function DeskHero() {
                 className="btn btn-primary inspect-door"
                 type="button"
                 aria-pressed={exploded}
-                onClick={() => setExploded((x) => !x)}
+                onClick={() => {
+                  setExploded((x) => !x);
+                  setAirflow(false);
+                }}
               >
                 {exploded ? <FoldVertical size={14} /> : <UnfoldVertical size={14} />}{" "}
                 {exploded ? "Collapse" : "Exploded view"}
@@ -478,9 +501,26 @@ export function DeskHero() {
                 className={`btn btn-primary inspect-door ${thermal ? "is-thermal" : ""}`}
                 type="button"
                 aria-pressed={thermal}
-                onClick={() => setThermal((t) => !t)}
+                onClick={() => {
+                  setThermal((t) => !t);
+                  setAirflow(false);
+                }}
               >
                 <Thermometer size={14} /> {thermal ? "Normal view" : "Thermal view"}
+              </button>
+            )}
+            {p.model.airflow && (
+              <button
+                className={`btn btn-primary inspect-door ${airflow ? "is-airflow" : ""}`}
+                type="button"
+                aria-pressed={airflow}
+                onClick={() => {
+                  setAirflow((a) => !a);
+                  setThermal(false);
+                  setExploded(false);
+                }}
+              >
+                <Wind size={14} /> {airflow ? "Normal view" : "Airflow view"}
               </button>
             )}
             {p.media && (

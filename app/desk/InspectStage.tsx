@@ -5,6 +5,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { THERMAL_STOPS, type ProjectModel } from "./modelSpec";
+import { PULSE_RATE, rigAirflow } from "./airflow";
 import { drawerContents } from "./drawerContents";
 import { boundsOf, findParts, modelUrl, poseHinge, rigHinge, standUp } from "./models";
 import { story } from "./story";
@@ -340,6 +341,14 @@ export function InspectStage({ spec, reducedMotion }: { spec: ProjectModel; redu
     }
     const explode = spec.explode ? rigExplode(object, spec.explode, whole) : null;
     const thermal = spec.thermal ? rigThermal(object, spec.thermal, whole) : null;
+    // how each part can be drawn: its own materials, its thermal colours, see-through for the airflow view
+    const looks: { mesh: THREE.Mesh; normal: THREE.Material | THREE.Material[]; thermal?: THREE.Material; ghost?: THREE.Material }[] = [];
+    object.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) looks.push({ mesh, normal: mesh.material, thermal: thermal?.meshes.find((m) => m.mesh === mesh)?.thermal });
+    });
+    const airflow = spec.airflow ? rigAirflow(object, spec.airflow) : null;
+    looks.forEach((l) => (l.ghost = airflow?.ghosts.get(l.mesh)));
     // every material the model can be drawn with, for the cutting plane
     const materials = new Set<THREE.Material>();
     object.traverse((o) => {
@@ -347,8 +356,9 @@ export function InspectStage({ spec, reducedMotion }: { spec: ProjectModel; redu
       if (m.isMesh) (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => materials.add(x));
     });
     thermal?.meshes.forEach((m) => materials.add(m.thermal));
+    airflow?.ghosts.forEach((m) => materials.add(m));
     materials.forEach((m) => (m.userData.side = m.side));
-    return { object, rig, whole, focus, parts, drawers, drive, explode, thermal, materials: [...materials] };
+    return { object, rig, whole, focus, parts, drawers, drive, explode, looks, airflow, materials: [...materials] };
   }, [source, spec]);
 
   // frame the focus on entry, with a short dolly-in; open the stage up (no fog, brighter reflections) while here
@@ -380,6 +390,7 @@ export function InspectStage({ spec, reducedMotion }: { spec: ProjectModel; redu
     story.exploded = false;
     story.section.on = false;
     story.thermal = false;
+    story.airflow = false;
     exploding.current = { shown: false, t: 0 };
     const { gl } = get();
     const clipping = gl.localClippingEnabled;
@@ -398,12 +409,12 @@ export function InspectStage({ spec, reducedMotion }: { spec: ProjectModel; redu
   }, [built, get, radius, center, wholeRadius, reducedMotion]);
 
   const door = useRef(0);
-  const shown = useRef({ thermal: false, section: false });
+  const shown = useRef({ look: "normal", section: false });
   const cut = useRef(new THREE.Plane(new THREE.Vector3(0, 0, -1), 0)); // the section view's cutting plane
   const cutMark = useRef<THREE.Group>(null);
   // a new model starts uncut and in its own colours
   useEffect(() => {
-    shown.current = { thermal: false, section: false };
+    shown.current = { look: "normal", section: false };
   }, [built]);
   const drive = useRef({ lift: 0, shownLift: 0, slide: 0, shownSlide: 0, speed: 0, angle: 0 });
   const slideShift = useMemo(() => new THREE.Vector3(), []);
@@ -468,11 +479,16 @@ export function InspectStage({ spec, reducedMotion }: { spec: ProjectModel; redu
       ex.moves.forEach((m) => m.node.position.copy(m.base).addScaledVector(m.offset, e));
       built.object.updateMatrixWorld(true);
     }
-    // thermal view: swap every mesh to the thermal colours, or back
-    const th = built.thermal;
-    if (th && shown.current.thermal !== story.thermal) {
-      shown.current.thermal = story.thermal;
-      th.meshes.forEach(({ mesh, normal, thermal }) => (mesh.material = story.thermal ? thermal : normal));
+    // thermal and airflow views: swap every mesh to its thermal colours, or to glass so the air shows, or back
+    const air = built.airflow;
+    const look = air && story.airflow ? "air" : spec.thermal && story.thermal ? "thermal" : "normal";
+    if (shown.current.look !== look) {
+      shown.current.look = look;
+      built.looks.forEach((l) => (l.mesh.material = (look === "air" ? l.ghost : look === "thermal" ? l.thermal : undefined) ?? l.normal));
+    }
+    if (air) {
+      // the streamlines only make sense with the model together
+      air.show(look === "air" && xs.t === 0, reducedMotion ? 0 : dt * PULSE_RATE);
     }
     // section view: turn the cutting plane on or off, then slide it to where it's asked to be
     const sec = story.section;

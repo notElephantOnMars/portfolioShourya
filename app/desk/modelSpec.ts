@@ -27,6 +27,7 @@ export type ProjectModel = {
   testDrive?: TestDrive;
   explode?: Explode; // an "Exploded view" button in the inspect view
   section?: boolean; // a "Section view" button: a cutting plane that can be slid through the model along any axis
+  airflow?: Airflow; // an "Airflow view" button: animated streamlines of the air moving through the model
   thermal?: Thermal; // a "Thermal view" button: colours every part by an approximate temperature field
   figures?: boolean; // show the project's photos (its media) as a strip of thumbnails beside the model
 };
@@ -66,6 +67,24 @@ export type TestDrive = {
   payload: string; // node name, exactly: what slides down the tipped fork
   servos: string; // node-name prefix of the two lift servos; their shafts set the pivot
   wheels: string; // node-name prefix of each wheel (with its tyre)
+};
+
+// Airflow view: where the air comes in, where it leaves, and the cells it flows between, all in the model file's own
+// coordinates. The cells (the parts named `cells`) lie along Z in diagonal columns (the same x + slope * y); the air
+// rises up the channels between the columns. `box` is the inside of the casing, `chamber` the height of the air
+// chamber under the modules, `modules` the height the cells span, `channelZ` the depth between the module plates.
+// `fast` speeds up the channels near the given x + slope * y. `note` says where it's from.
+export type Airflow = {
+  inlets: { at: [number, number, number]; dir: [number, number, number]; r: number }[];
+  outlets: { at: [number, number, number]; r: number }[]; // fans on top, blowing upward
+  cells: string;
+  slope: number;
+  box: { x: [number, number]; z: [number, number] };
+  chamber: [number, number];
+  modules: [number, number];
+  channelZ: [number, number];
+  fast: { channel: number; boost: number }[];
+  note: string;
 };
 
 // the thermal view's colours, blue to red like the simulation's legend (shared by the model and its colour scale)

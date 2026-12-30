@@ -5,7 +5,8 @@
 // whose tab is hovered, -1 for none), doorTarget (0 closed / 1 open, for the solar car door), drawerEls and drawerOpen
 // (the drawer markers, and which drawers are asked to be open), testDrive (the delivery robot is running its test),
 // exploded (the model is asked to spread into its exploded view), section (the cutting plane: on, the axis it cuts
-// across, and where along that axis, 0..1 of the model's size), thermal (the model is drawn in its thermal colours).
+// across, and where along that axis, 0..1 of the model's size), thermal (the model is drawn in its thermal colours), airflow (the
+// model goes see-through and the air's streamlines are shown).
 export const story: {
   p: number;
   screenEl: HTMLElement | null;
@@ -19,6 +20,7 @@ export const story: {
   exploded: boolean;
   section: { on: boolean; axis: "x" | "y" | "z"; at: number };
   thermal: boolean;
+  airflow: boolean;
 } = {
   p: 0,
   screenEl: null,
@@ -32,6 +34,7 @@ export const story: {
   exploded: false,
   section: { on: false, axis: "z", at: 0.5 },
   thermal: false,
+  airflow: false,
 };
 
 export const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);

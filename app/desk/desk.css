@@ -407,6 +407,10 @@ kbd {
   background: linear-gradient(90deg, #1f7bff, #2ee05a, #ff9a1a, #e8160f);
   color: #fff;
 }
+.inspect-door.is-airflow {
+  background: linear-gradient(90deg, #1a1ad6, #1f7bff, #12c8d8);
+  color: #fff;
+}
 
 /* section and thermal panels, stacked bottom-left above the bar */
 .inspect-side {
